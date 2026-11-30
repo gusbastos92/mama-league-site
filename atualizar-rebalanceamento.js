@@ -279,17 +279,34 @@ async function main() {
 	console.log('\nPronto. Reinicie o servidor para valer (feche a janela do iniciar.bat e abra de novo).');
 }
 
+// Itens que o Showdown marca como fora do jogo atual (Gems, bagas antigas, pedras de Mega novas, itens de Legends...).
+// A regra "NatDex Mod" só aceita os que existiam na 7ª geração; cada um liberado aqui entra como "+Nome" no formato.
+function itensLiberados() {
+	let txt = '';
+	try { txt = fs.readFileSync(path.join(__dirname, 'data', 'items.ts'), 'utf8'); } catch { return []; }
+	const nomes = [];
+	for (const bloco of txt.split(/^	[a-z0-9]+: \{$/m).slice(1)) {
+		const nome = /^		name: "([^"]+)"/m.exec(bloco);
+		const tag = /^		isNonstandard: "([^"]+)"/m.exec(bloco);
+		if (nome && tag && tag[1] !== 'CAP') nomes.push(nome[1]);   // os itens CAP são inventados e não existem no jogo
+	}
+	return nomes;
+}
+
 function formatos(cab, especies, cfg) {
 	// A MAMA League não usa EVs: "EV Limit = 0" (sem o aviso de "0 EVs" e recusa time com EV)
 	const semEV = cfg.semEV === false ? [] : ['!! EV Limit = 0'];
-	const base = ['Standard NatDex'].concat(cfg.terastal ? [] : ['Terastal Clause'], semEV);
+	// Todos os itens liberados (Gems, bagas antigas...) e sem a cláusula de itens de evasão (Bright Powder, Lax Incense).
+	const livres = cfg.liberarItens === false ? [] : itensLiberados().map((n) => '+' + n);
+	const semEvasao = cfg.liberarItens === false ? [] : ['!Evasion Items Clause'];
+	const base = ['Standard NatDex'].concat(cfg.terastal ? [] : ['Terastal Clause'], semEvasao, livres, semEV);
 	const nv = `Adjust Level = ${cfg.nivel}`;
 	const lista = [
 		{ name: '[Gen 9] MAMA League', desc: 'Singles com os Pokémon da MAMA League, no nível do time.', ruleset: base },
 		{ name: '[Gen 9] MAMA League Doubles', desc: `Batalha em dupla, com todos no nível ${cfg.nivel} (como a calculadora da liga).`,
 			gameType: 'doubles', ruleset: base.concat([nv]) },
 		{ name: '[Gen 9] MAMA League Livre', desc: 'Sem cláusulas, no nível do time (bom para revanche do Nuzlocke).',
-			ruleset: ['Obtainable', '+Unobtainable', '+Past', 'Team Preview', 'HP Percentage Mod', 'Cancel Mod'].concat(cfg.terastal ? [] : ['Terastal Clause'], semEV) },
+			ruleset: ['Obtainable', '+Unobtainable', '+Past', 'Team Preview', 'HP Percentage Mod', 'Cancel Mod'].concat(cfg.terastal ? [] : ['Terastal Clause'], livres, semEV) },
 	];
 	const corpo = lista.map((f) => {
 		const o = Object.assign({ name: f.name, desc: f.desc }, f.gameType ? { gameType: f.gameType } : {}, { mod: 'mamaleague', ruleset: f.ruleset });
