@@ -311,6 +311,30 @@ function dados(raiz = RAIZ) {
 	var exclusivos = {};
 	for (var mx in D.moves) if (D.moves[mx].num < 0 || D.moves[mx].category) exclusivos[mx] = 1;
 	function ajustaBusca() {
+		// itens: a lista do formato oficial não tem as Gems, as bagas antigas etc. O servidor da liga aceita todos
+		// (menos os inventados da CAP), então entram na lista do formato e saem do "Illegal".
+		var BI = window.BattleItemSearch;
+		if (BI && BI.prototype && BI.prototype.getDefaultResults && !BI.prototype.__mamaItens) {
+			var padrao = BI.prototype.getDefaultResults;
+			var feito = null;
+			BI.prototype.getDefaultResults = function () {
+				var base = padrao.apply(this, arguments);
+				if (feito && feito.base === base) return feito.lista;
+				var tem = {};
+				for (var i = 0; i < base.length; i++) if (base[i][0] === 'item') tem[base[i][1]] = 1;
+				var extras = [];
+				for (var id in window.BattleItems) {
+					var it = window.BattleItems[id];
+					if (!it || tem[id] || it.isNonstandard === 'CAP' || it.isNonstandard === 'Custom') continue;
+					extras.push(id);
+				}
+				extras.sort(function (a, b) { return window.BattleItems[a].name < window.BattleItems[b].name ? -1 : 1; });
+				var lista = base.concat(extras.map(function (id) { return ['item', id]; }));
+				feito = { base: base, lista: lista };
+				return lista;
+			};
+			BI.prototype.__mamaItens = true;
+		}
 		var B = window.BattleMoveSearch;
 		if (!B || !B.prototype || !B.prototype.moveIsNotUseless || B.prototype.__mama) return;
 		var original = B.prototype.moveIsNotUseless;
